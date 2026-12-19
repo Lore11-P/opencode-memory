@@ -1,6 +1,6 @@
 ---
 name: opencode-memory
-description: Gestisce memoria persistente OpenCode. Usala solo quando l'utente invoca /memory_add, /memory_recall o /memory_folder, oppure chiede esplicitamente di salvare, cercare, modificare o dimenticare informazioni in memoria.
+description: Gestisce memoria persistente OpenCode. Usala solo quando l'utente invoca /memory_add, /memory_recall, /memory_folder o /memory_capture, oppure chiede esplicitamente di salvare, cercare, modificare o dimenticare informazioni in memoria.
 license: MIT
 compatibility: opencode
 metadata:
@@ -14,30 +14,32 @@ Memoria su file markdown, leggibile e modificabile anche a mano. Niente database
 
 ## Dove vive
 
-La memoria è sempre globale e si trova in `C:\Users\utente\.config\opencode\memory\`. Non usare cartelle di memoria del progetto e non crearla in altre posizioni.
+La radice predefinita è `C:\Users\utente\.config\opencode\memory\`. I normali ambiti progetto/argomento/profilo restano sotto questa radice. Solo `/memory_capture` permette anche di scegliere con “Browse…” una cartella qualsiasi del computer: in quel caso i file vengono scritti direttamente nella cartella selezionata.
 
 Struttura consigliata:
 
 ```
 memory/
-├── MEMORY.md
-├── profilo.md
-├── preferenze.md
-├── progetti/<nome>.md
-└── temi/<tema>.md
+├── MEMORY.md                    # indice globale
+├── profile.md                   # profilo e preferenze stabili
+├── projects/<slug>/MEMORY.md    # indice di un singolo progetto
+│   └── <argomento>.md
+└── topics/<slug>/MEMORY.md      # indice di un argomento globale
+    └── <argomento>.md
 ```
 
-`MEMORY.md` è l'indice: leggilo per primo e apri solo i file pertinenti. Ogni fatto salvato deve essere atomico e dichiarato dall'utente. Non salvare segreti, credenziali o dati personali sensibili.
+Il `MEMORY.md` nella radice elenca i progetti, gli argomenti e il profilo. Ogni cartella progetto/argomento ha il proprio `MEMORY.md`. Leggi prima l'indice dell'ambito scelto e poi solo i file pertinenti. Ogni fatto salvato deve essere atomico e dichiarato dall'utente. Non salvare segreti, credenziali o dati personali sensibili.
 
 ## Installazione e uso in OpenCode
 
 Questa skill è installata globalmente in `~/.config/opencode/skills/opencode-memory/SKILL.md`, quindi è disponibile in tutti i progetti. I comandi slash globali si trovano in `~/.config/opencode/commands/`:
 
-- `/memory_add <fatto>` salva un fatto durevole nella memoria globale.
-- `/memory_recall <argomento>` cerca nell'indice e nei file pertinenti.
-- `/memory_folder <ambito>` crea un file tematico e lo collega all'indice.
+- `/memory_add` salva il fatto nel progetto attivo; il comando determina il progetto dalla cartella di lavoro.
+- `/memory_recall` apre un picker di ambito, poi cerca il testo inserito nell'ambito selezionato.
+- `/memory_folder` apre un picker di ambito, poi crea una cartella indicizzata al suo interno.
+- `/memory_capture` apre un picker di cartelle e archivia i fatti durevoli principali dichiarati nella conversazione corrente nella destinazione scelta.
 
-La skill non va richiamata automaticamente a ogni sessione: usala solo tramite questi comandi o su richiesta esplicita. Per installarla manualmente, crea `~/.config/opencode/skills/opencode-memory/` e copia questo file come `SKILL.md`; poi crea i tre file comando Markdown in `~/.config/opencode/commands/`. Su Windows, `~` indica la cartella utente, quindi il percorso completo della skill è `C:\Users\utente\.config\opencode\skills\opencode-memory\SKILL.md`.
+La skill non va richiamata automaticamente a ogni sessione: usala solo tramite questi comandi o su richiesta esplicita. Per installarla manualmente, crea `~/.config/opencode/skills/opencode-memory/` e copia questo file come `SKILL.md`; poi installa la parte TUI e GUI seguendo il README. Su Windows, `~` indica la cartella utente, quindi il percorso completo della skill è `C:\Users\utente\.config\opencode\skills\opencode-memory\SKILL.md`.
 
 ## Regola per chi scrive
 
@@ -45,7 +47,7 @@ Se l'agent corrente non può modificare file (es. `orchestrator`), **non tentare
 
 ## 1. CREARE (se la memoria non esiste)
 
-1. Crea la cartella e `MEMORY.md` con questo contenuto:
+1. Crea la radice e `MEMORY.md` con questo contenuto:
 
 ```markdown
 # Indice memoria
@@ -53,7 +55,7 @@ Se l'agent corrente non può modificare file (es. `orchestrator`), **non tentare
 Una riga per file: `- [titolo](file.md) — di cosa parla, quando leggerlo`
 ```
 
-2. Crea i file solo quando c'è qualcosa da metterci. Non creare file vuoti "per ordine".
+2. Crea la cartella specifica di progetto o argomento solo quando c'è qualcosa da salvarci. Non creare file vuoti "per ordine".
 
 Formato di ogni file di memoria:
 
@@ -72,8 +74,8 @@ Ogni riga è un fatto atomico. Puoi aggiungere un collegamento ad altri file con
 
 ## 2. RICHIAMARE
 
-1. Leggi `MEMORY.md`. Se è vuoto o assente, fermati: non c'è memoria, procedi normalmente.
-2. Scegli dalla descrizione i file pertinenti al compito e leggi **solo quelli**.
+1. Parti dall'indice della radice globale. Se il picker ha selezionato un progetto o un argomento, apri poi il suo indice `projects/<slug>/MEMORY.md` o `topics/<slug>/MEMORY.md`. Il profilo usa `profile.md`.
+2. Scegli dalla descrizione i file pertinenti all'ambito selezionato e leggi **solo quelli**.
 3. Se cerchi un dettaglio specifico e l'indice non basta, usa `grep` sulla cartella di memoria con 1-2 parole chiave (prova anche sinonimi e la parola italiana/inglese).
 4. Se l'utente chiede "cosa sai di me/del progetto X", rispondi con i fatti trovati, senza preamboli e senza citare file o tool.
 5. Se la memoria non contiene la risposta, chiedila all'utente in modo naturale invece di dire "non ho niente salvato", e proponi di ricordarla.
@@ -86,13 +88,13 @@ Salva senza che l'utente lo chieda quando dice un fatto duraturo (progetto, hard
 
 Procedura:
 
-1. Individua il file giusto: un fatto su un progetto va nel file di quel progetto, anche se hai appena aperto un altro file.
+1. Rispetta l'ambito scelto nel picker. `/memory_add` seleziona sempre il progetto attivo e usa il percorso assoluto della cartella di lavoro per determinarne lo slug. Per profilo usa `profile.md`; per argomenti usa la relativa cartella `topics/<slug>/`.
 2. Se il file esiste, **leggilo prima**, poi:
    - fatto nuovo → aggiungi una riga in fondo;
    - fatto che corregge o aggiorna uno vecchio → sostituisci quella riga con `edit` (tieni lo storico solo se utile: "ora X (prima Y)");
    - fatto già presente → non duplicarlo.
 3. Aggiorna `aggiornato:` nel frontmatter.
-4. Se hai creato un file nuovo, aggiungi la riga in `MEMORY.md`. Se la descrizione di un file è diventata falsa, correggila.
+4. Se hai creato un file nuovo, aggiungi il collegamento all'indice dell'ambito e l'ambito al `MEMORY.md` globale. Se la descrizione di un file è diventata falsa, correggila.
 5. Tieni ogni file sotto ~150 righe: oltre, accorpa i fatti vecchi in un riepilogo o spezza in due file.
 
 ### Cosa salvare
@@ -111,11 +113,19 @@ Procedura:
 
 Se l'utente chiede di salvare qualcosa nella lista "non salvare", rifiuta in una frase e spiega perché, senza fare la predica.
 
+## 3a. ARCHIVIARE UNA CONVERSAZIONE (`/memory_capture`)
+
+1. Usa la destinazione selezionata dal picker: i percorsi relativi (per esempio `projects/...` o `topics/...`) sono relativi alla radice globale `memory/`; se l'utente ha scelto “Browse…” usa il percorso assoluto selezionato come cartella di destinazione. Crea la cartella solo se ci sono fatti validi da salvare.
+2. Rileggi la conversazione corrente e seleziona pochi fatti durevoli dichiarati esplicitamente dall'utente: decisioni, preferenze, vincoli e stato del progetto. Escludi prove temporanee, tentativi falliti, dettagli facilmente rifacibili, deduzioni e contenuti scritti solo dall'assistente.
+3. Riassumi senza alterare il significato; salva ogni fatto come riga atomica nei file della cartella scelta. Non copiare la trascrizione integrale.
+4. Leggi/crea l'indice `MEMORY.md` della cartella e collega lì i file; aggiorna anche l'indice globale con il percorso scelto (assoluto se esterno alla radice globale).
+5. Se la conversazione non contiene fatti durevoli adatti, non creare file o cartelle vuote e dillo chiaramente.
+
 ## 4. DIMENTICARE E MODIFICARE
 
 - "Dimentica X": elimina quella riga (non ammorbidirla), e togli anche ciò che avevi dedotto solo da quella. Se il file resta vuoto, chiedi prima di cancellarlo e aggiorna l'indice.
 - Non cancellare mai un intero file di tua iniziativa, nemmeno per ordine o perché sembra vecchio.
-- "Non parlarne più": tieni il fatto ma aggiungi in `preferenze.md` una riga che dice di non tirarlo fuori se non lo fa l'utente.
+- "Non parlarne più": tieni il fatto ma aggiungi in `profile.md` una riga che dice di non tirarlo fuori se non lo fa l'utente.
 
 ## 5. COMPORTAMENTO
 
